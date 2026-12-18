@@ -618,6 +618,16 @@ static void apply_namespace_set(const std::string& name,
 		{"/storage-engine/compression-acceleration", offsetof(as_namespace, storage_compression_acceleration), apply_uint32_field, EnterpriseOnly{}}, // enterprise-only
 		{"/storage-engine/compression-level", offsetof(as_namespace, storage_compression_level), apply_uint32_field, EnterpriseOnly{}}, // enterprise-only
 		{"/storage-engine/data-size", offsetof(as_namespace, storage_data_size), apply_uint64_field, UnitType::SIZE_U64},
+		{"/storage-engine/defrag-autotune", offsetof(as_namespace, storage_defrag_autotune), apply_bool_field},
+		{"/storage-engine/defrag-autotune-interval", offsetof(as_namespace, defrag_config.interval), apply_uint32_field},
+		{"/storage-engine/defrag-autotune-sweep", offsetof(as_namespace, defrag_config.sweep), apply_bool_field},
+		{"/storage-engine/defrag-avail-max-pct", offsetof(as_namespace, defrag_config.avail_max), apply_uint32_field},
+		{"/storage-engine/defrag-avail-min-pct", offsetof(as_namespace, defrag_config.avail_min), apply_uint32_field},
+		{"/storage-engine/defrag-lwm-max-pct", offsetof(as_namespace, defrag_config.lwm_max), apply_uint32_field},
+		{"/storage-engine/defrag-lwm-min-pct", offsetof(as_namespace, defrag_config.lwm_min), apply_uint32_field},
+		{"/storage-engine/defrag-queue-target", offsetof(as_namespace, defrag_config.queue_target), apply_uint32_field},
+		{"/storage-engine/defrag-sleep-max", offsetof(as_namespace, defrag_config.sleep_max), apply_uint32_field},
+		{"/storage-engine/defrag-sleep-min", offsetof(as_namespace, defrag_config.sleep_min), apply_uint32_field},
 		{"/storage-engine/defrag-lwm-pct", offsetof(as_namespace, storage_defrag_lwm_pct), apply_uint32_field},
 		{"/storage-engine/defrag-queue-min", offsetof(as_namespace, storage_defrag_queue_min), apply_uint32_field},
 		{"/storage-engine/defrag-sleep", offsetof(as_namespace, storage_defrag_sleep), apply_uint32_field},
@@ -1529,6 +1539,11 @@ validate_namespace_storage(as_namespace* ns, const std::string& ns_path)
 	}
 
 	const std::string path = ns_path + "/storage-engine";
+
+	if (ns->storage_defrag_autotune && ns->storage_type != AS_STORAGE_ENGINE_SSD) {
+		throw config_error(path + "/defrag-autotune",
+				"requires storage-engine device");
+	}
 
 	if (ns->storage_type == AS_STORAGE_ENGINE_MEMORY) {
 		if (ns->n_storage_shadows == 0 && ns->storage_flush_size != 0) {

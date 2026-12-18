@@ -3359,6 +3359,92 @@
                       "dynamic": true,
                       "enterpriseOnly": true
                     },
+                    "defrag-autotune": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Automatically adjust defrag-lwm-pct and defrag-sleep. Disable before changing either manually.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-autotune-interval": {
+                      "type": "integer",
+                      "default": 60,
+                      "minimum": 10,
+                      "maximum": 86400,
+                      "description": "Seconds between tuning cycles. Sleep is evaluated five seconds after LWM.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-autotune-sweep": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Request a defrag sweep when autotuning raises the low-water mark.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-avail-max-pct": {
+                      "type": "integer",
+                      "default": 31,
+                      "minimum": 1,
+                      "maximum": 100,
+                      "description": "Lower the low-water mark above this available percentage.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-avail-min-pct": {
+                      "type": "integer",
+                      "default": 28,
+                      "minimum": 0,
+                      "maximum": 99,
+                      "description": "Raise the low-water mark below this available percentage if the queue permits.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-lwm-max-pct": {
+                      "type": "integer",
+                      "default": 55,
+                      "minimum": 1,
+                      "maximum": 99,
+                      "description": "Upper bound for automatic low-water mark adjustments.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-lwm-min-pct": {
+                      "type": "integer",
+                      "default": 10,
+                      "minimum": 1,
+                      "maximum": 99,
+                      "description": "Lower bound for automatic low-water mark adjustments.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-queue-target": {
+                      "type": "integer",
+                      "default": 1000,
+                      "minimum": 1,
+                      "maximum": 4294967295,
+                      "description": "Target maximum device defrag queue depth in write blocks.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-sleep-max": {
+                      "type": "integer",
+                      "default": 0,
+                      "minimum": 0,
+                      "maximum": 4294967295,
+                      "description": "Maximum automatic sleep in microseconds. Zero scales with flush size.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
+                    "defrag-sleep-min": {
+                      "type": "integer",
+                      "default": 2000,
+                      "minimum": 0,
+                      "maximum": 4294967295,
+                      "description": "Minimum automatic sleep in microseconds.",
+                      "dynamic": true,
+                      "enterpriseOnly": false
+                    },
                     "defrag-lwm-pct": {
                       "type": "integer",
                       "default": 50,

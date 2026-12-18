@@ -54,6 +54,7 @@
 #include "base/truncate.h"
 #include "fabric/hb.h"
 #include "fabric/partition.h"
+#include "storage/defrag.h"
 #include "storage/flat.h"
 #include "storage/storage.h"
 
@@ -916,6 +917,11 @@ typedef struct as_namespace_s {
 	as_compression_method storage_compression; // relevant only for enterprise edition
 	uint32_t storage_compression_acceleration; // relevant only for enterprise edition
 	uint32_t storage_compression_level; // relevant only for enterprise edition
+	bool storage_defrag_autotune;
+	as_defrag_config defrag_config;
+	uint64_t defrag_next_ms;
+	bool defrag_sample_pending;
+	uint32_t defrag_free_before;
 	uint32_t storage_defrag_lwm_pct;
 	uint32_t storage_defrag_queue_min;
 	uint32_t storage_defrag_sleep;

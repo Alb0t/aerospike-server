@@ -174,12 +174,14 @@ ifneq ($(USE_EE),1)
   SINDEX_SOURCES += sindex_tree_ce.c
 endif
 
+STORAGE_HEADERS += defrag.h
 STORAGE_HEADERS += drv_common.h
 STORAGE_HEADERS += drv_mem.h
 STORAGE_HEADERS += drv_ssd.h
 STORAGE_HEADERS += flat.h
 STORAGE_HEADERS += storage.h
 
+STORAGE_SOURCES += defrag.c
 STORAGE_SOURCES += drv_mem.c
 STORAGE_SOURCES += drv_ssd.c
 STORAGE_SOURCES += flat.c

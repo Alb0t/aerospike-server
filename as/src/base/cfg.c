@@ -647,6 +647,16 @@ typedef enum {
 	CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION,
 	CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION_ACCELERATION,
 	CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION_LEVEL,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE_INTERVAL,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE_SWEEP,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AVAIL_MAX_PCT,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AVAIL_MIN_PCT,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_MAX_PCT,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_MIN_PCT,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_QUEUE_TARGET,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP_MAX,
+	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP_MIN,
 	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_PCT,
 	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_QUEUE_MIN,
 	CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP,
@@ -1282,6 +1292,16 @@ const cfg_opt NAMESPACE_STORAGE_DEVICE_OPTS[] = {
 		{ "compression",					CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION },
 		{ "compression-acceleration",		CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION_ACCELERATION },
 		{ "compression-level",				CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION_LEVEL },
+		{ "defrag-autotune",					CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE },
+		{ "defrag-autotune-interval",		CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE_INTERVAL },
+		{ "defrag-autotune-sweep",			CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE_SWEEP },
+		{ "defrag-avail-max-pct",			CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AVAIL_MAX_PCT },
+		{ "defrag-avail-min-pct",			CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AVAIL_MIN_PCT },
+		{ "defrag-lwm-max-pct",				CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_MAX_PCT },
+		{ "defrag-lwm-min-pct",				CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_MIN_PCT },
+		{ "defrag-queue-target",			CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_QUEUE_TARGET },
+		{ "defrag-sleep-max",				CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP_MAX },
+		{ "defrag-sleep-min",				CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP_MIN },
 		{ "defrag-lwm-pct",					CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_PCT },
 		{ "defrag-queue-min",				CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_QUEUE_MIN },
 		{ "defrag-sleep",					CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP },
@@ -1883,6 +1903,19 @@ cfg_u64_power_of_2(const cfg_line* p_line, uint64_t min, uint64_t max)
 		cf_crash_nostack(AS_CFG,
 				"line %d :: %s must be an exact power of 2, not %lu",
 				p_line->num, p_line->name_tok, value);
+	}
+
+	return value;
+}
+
+static uint32_t
+cfg_defrag_u32(const cfg_line* line)
+{
+	uint32_t value;
+
+	if (cf_strtoul_u32(line->val_tok_1, &value) != 0) {
+		cf_crash_nostack(AS_CFG, "line %d :: invalid %s value '%s'",
+				line->num, line->name_tok, line->val_tok_1);
 	}
 
 	return value;
@@ -4032,6 +4065,36 @@ as_config_init(const char* config_file)
 			case CASE_NAMESPACE_STORAGE_DEVICE_COMPRESSION_LEVEL:
 				cfg_enterprise_only(&line);
 				ns->storage_compression_level = cfg_u32(&line, 1, 9);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE:
+				ns->storage_defrag_autotune = cfg_bool(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE_INTERVAL:
+				ns->defrag_config.interval = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AUTOTUNE_SWEEP:
+				ns->defrag_config.sweep = cfg_bool(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AVAIL_MAX_PCT:
+				ns->defrag_config.avail_max = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_AVAIL_MIN_PCT:
+				ns->defrag_config.avail_min = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_MAX_PCT:
+				ns->defrag_config.lwm_max = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_MIN_PCT:
+				ns->defrag_config.lwm_min = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_QUEUE_TARGET:
+				ns->defrag_config.queue_target = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP_MAX:
+				ns->defrag_config.sleep_max = cfg_defrag_u32(&line);
+				break;
+			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_SLEEP_MIN:
+				ns->defrag_config.sleep_min = cfg_defrag_u32(&line);
 				break;
 			case CASE_NAMESPACE_STORAGE_DEVICE_DEFRAG_LWM_PCT:
 				ns->storage_defrag_lwm_pct = cfg_u32_no_checks(&line);

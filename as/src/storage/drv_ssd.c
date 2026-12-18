@@ -412,7 +412,7 @@ swb_dereference_and_release(drv_ssd* ssd, ssd_write_buf* swb)
 		as_incr_uint64(&ssd->n_wblock_direct_frees);
 		push_wblock_to_free_q(ssd, wblock_id);
 	}
-	else if (wblock_state->inuse_sz < ssd->ns->defrag_lwm_size) {
+	else if (wblock_state->inuse_sz < as_load_uint32(&ssd->ns->defrag_lwm_size)) {
 		if (! wblock_state->short_lived) {
 			push_wblock_to_defrag_q(ssd, wblock_id);
 		}
@@ -571,7 +571,8 @@ ssd_block_free(drv_ssd* ssd, uint64_t rblock_id, uint32_t n_rblocks, char* msg)
 			as_incr_uint64(&ssd->n_wblock_direct_frees);
 			push_wblock_to_free_q(ssd, wblock_id);
 		}
-		else if (resulting_inuse_sz < ssd->ns->defrag_lwm_size) {
+		else if (resulting_inuse_sz <
+				as_load_uint32(&ssd->ns->defrag_lwm_size)) {
 			if (! p_wblock_state->short_lived) {
 				push_wblock_to_defrag_q(ssd, wblock_id);
 			}
@@ -2287,7 +2288,7 @@ ssd_flush_defrag_swb(drv_ssd* ssd, uint64_t* p_prev_n_defrag_writes)
 }
 
 // Check all wblocks to load a device's defrag queue at runtime. Triggered only
-// when defrag-lwm-pct is increased by manual intervention.
+// when defrag-lwm-pct is increased and a sweep is requested.
 void
 ssd_defrag_sweep(drv_ssd* ssd)
 {
@@ -2301,7 +2302,8 @@ ssd_defrag_sweep(drv_ssd* ssd)
 		cf_mutex_lock(&p_wblock_state->LOCK);
 
 		if (p_wblock_state->state == WBLOCK_STATE_USED &&
-				p_wblock_state->inuse_sz < ssd->ns->defrag_lwm_size &&
+				p_wblock_state->inuse_sz <
+						as_load_uint32(&ssd->ns->defrag_lwm_size) &&
 				! p_wblock_state->short_lived) {
 			push_wblock_to_defrag_q(ssd, wblock_id);
 			n_queued++;

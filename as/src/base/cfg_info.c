@@ -61,6 +61,7 @@
 #include "fabric/hb.h"
 #include "fabric/migrate.h"
 #include "query/query_manager.h"
+#include "storage/defrag.h"
 #include "storage/storage.h"
 
 //==========================================================
@@ -750,12 +751,34 @@ cfg_get_namespace(const as_namespace* ns, cf_dyn_buf* db)
 				NS_COMPRESSION_ACCELERATION());
 		info_append_uint32(db, "storage-engine.compression-level",
 				NS_COMPRESSION_LEVEL());
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		info_append_bool(db, "storage-engine.defrag-autotune",
+				as_load_bool(&ns->storage_defrag_autotune));
+		info_append_uint32(db, "storage-engine.defrag-autotune-interval",
+				cfg.interval);
+		info_append_bool(db, "storage-engine.defrag-autotune-sweep",
+				cfg.sweep);
+		info_append_uint32(db, "storage-engine.defrag-avail-max-pct",
+				cfg.avail_max);
+		info_append_uint32(db, "storage-engine.defrag-avail-min-pct",
+				cfg.avail_min);
+		info_append_uint32(db, "storage-engine.defrag-lwm-max-pct",
+				cfg.lwm_max);
+		info_append_uint32(db, "storage-engine.defrag-lwm-min-pct",
+				cfg.lwm_min);
+		info_append_uint32(db, "storage-engine.defrag-queue-target",
+				cfg.queue_target);
+		info_append_uint32(db, "storage-engine.defrag-sleep-max",
+				cfg.sleep_max);
+		info_append_uint32(db, "storage-engine.defrag-sleep-min",
+				cfg.sleep_min);
 		info_append_uint32(db, "storage-engine.defrag-lwm-pct",
-				ns->storage_defrag_lwm_pct);
+				as_load_uint32(&ns->storage_defrag_lwm_pct));
 		info_append_uint32(db, "storage-engine.defrag-queue-min",
 				ns->storage_defrag_queue_min);
 		info_append_uint32(db, "storage-engine.defrag-sleep",
-				ns->storage_defrag_sleep);
+				as_load_uint32(&ns->storage_defrag_sleep));
 		info_append_uint32(db, "storage-engine.defrag-startup-minimum",
 				ns->storage_defrag_startup_minimum);
 		info_append_bool(db, "storage-engine.direct-files",
@@ -2521,19 +2544,102 @@ cfg_set_namespace(const char* cmd, as_namespace* ns)
 				ns->name, ns->storage_compression_level, val);
 		ns->storage_compression_level = (uint32_t)val;
 	}
-	else if (as_info_parameter_get(cmd, "defrag-lwm-pct", v, &v_len) == 0) {
-		if (cf_str_atoi(v, &val) != 0) {
+	else if (as_info_parameter_get(cmd, "defrag-autotune", v, &v_len) == 0) {
+		if (ns->storage_type != AS_STORAGE_ENGINE_SSD ||
+				(strcmp(v, "true") != 0 && strcmp(v, "false") != 0)) {
 			return false;
 		}
-		cf_info(AS_INFO,
-				"Changing value of defrag-lwm-pct of ns %s from %d to %d ",
-				ns->name, ns->storage_defrag_lwm_pct, val);
-		uint32_t old_val = ns->storage_defrag_lwm_pct;
-		ns->storage_defrag_lwm_pct = val;
-		ns->defrag_lwm_size = (WBLOCK_SZ * ns->storage_defrag_lwm_pct) / 100;
-		if (ns->storage_defrag_lwm_pct > old_val) {
-			as_storage_defrag_sweep(ns);
+
+		as_defrag_enable(ns, strcmp(v, "true") == 0);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-autotune-interval", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.interval) != 0) {
+			return false;
 		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-autotune-interval", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-autotune-sweep", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (strcmp(v, "true") != 0 && strcmp(v, "false") != 0) {
+			return false;
+		}
+
+		cfg.sweep = strcmp(v, "true") == 0;
+		return as_defrag_set_config(ns, &cfg, "defrag-autotune-sweep", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-avail-max-pct", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.avail_max) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-avail-max-pct", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-avail-min-pct", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.avail_min) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-avail-min-pct", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-lwm-max-pct", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.lwm_max) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-lwm-max-pct", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-lwm-min-pct", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.lwm_min) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-lwm-min-pct", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-queue-target", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.queue_target) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-queue-target", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-sleep-max", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.sleep_max) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-sleep-max", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-sleep-min", v, &v_len) == 0) {
+		as_defrag_config cfg = as_defrag_get_config(ns);
+
+		if (cf_strtoul_u32(v, &cfg.sleep_min) != 0) {
+			return false;
+		}
+
+		return as_defrag_set_config(ns, &cfg, "defrag-sleep-min", v);
+	}
+	else if (as_info_parameter_get(cmd, "defrag-lwm-pct", v, &v_len) == 0) {
+		if (ns->storage_defrag_autotune || cf_str_atoi(v, &val) != 0) {
+			return false;
+		}
+
+		as_defrag_set_lwm(ns, (uint32_t)val);
 	}
 	else if (as_info_parameter_get(cmd, "defrag-queue-min", v, &v_len) == 0) {
 		if (cf_str_atoi(v, &val) != 0) {
@@ -2545,12 +2651,11 @@ cfg_set_namespace(const char* cmd, as_namespace* ns)
 		ns->storage_defrag_queue_min = (uint32_t)val;
 	}
 	else if (as_info_parameter_get(cmd, "defrag-sleep", v, &v_len) == 0) {
-		if (cf_str_atoi(v, &val) != 0) {
+		if (ns->storage_defrag_autotune || cf_str_atoi(v, &val) != 0) {
 			return false;
 		}
-		cf_info(AS_INFO, "Changing value of defrag-sleep of ns %s from %u to %d",
-				ns->name, ns->storage_defrag_sleep, val);
-		ns->storage_defrag_sleep = (uint32_t)val;
+
+		as_defrag_set_sleep(ns, (uint32_t)val);
 	}
 	else if (as_info_parameter_get(cmd, "enable-benchmarks-storage", v,
 					 &v_len) == 0) {
@@ -2619,7 +2724,7 @@ cfg_set_namespace(const char* cmd, as_namespace* ns)
 		}
 		cf_info(AS_INFO, "Changing value of flush-size of ns %s from %u to %d",
 				ns->name, ns->storage_flush_size, val);
-		ns->storage_flush_size = (uint32_t)val;
+		as_store_uint32(&ns->storage_flush_size, (uint32_t)val);
 	}
 	else if (as_info_parameter_get(cmd, "max-write-cache", v, &v_len) == 0) {
 		uint64_t val_u64;

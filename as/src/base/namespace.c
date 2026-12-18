@@ -136,6 +136,13 @@ as_namespace_create(const char* name)
 
 	ns->storage_type = AS_STORAGE_ENGINE_UNDEFINED;
 
+	ns->defrag_config.interval = 60;
+	ns->defrag_config.avail_max = 31;
+	ns->defrag_config.avail_min = 28;
+	ns->defrag_config.lwm_max = 55;
+	ns->defrag_config.lwm_min = 10;
+	ns->defrag_config.queue_target = 1000;
+	ns->defrag_config.sleep_min = 2000;
 	ns->storage_defrag_lwm_pct = 50; // defrag if occupancy of block is < 50%
 	ns->storage_defrag_sleep =
 			1000; // sleep this many microseconds between each wblock

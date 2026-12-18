@@ -79,6 +79,7 @@
 #include "query/query_manager.h"
 #include "sindex/sindex.h"
 #include "sindex/sindex_manager.h"
+#include "storage/defrag.h"
 #include "storage/storage.h"
 #include "transaction/proxy.h"
 #include "transaction/rw_request_hash.h"
@@ -300,6 +301,15 @@ as_run(int argc, char** argv)
 		c = as_config_init(config_file);
 	}
 
+	for (uint32_t i = 0; i < c->n_namespaces; i++) {
+		as_namespace* ns = c->namespaces[i];
+		const char* error = as_defrag_validate(&ns->defrag_config);
+
+		if (error != NULL) {
+			cf_crash_nostack(AS_CFG, "{%s} %s", ns->name, error);
+		}
+	}
+
 	// Detect NUMA topology and, if requested, prepare for CPU and NUMA pinning.
 	cf_topo_config(c->auto_pin, (cf_topo_numa_node_index)instance,
 			&c->service.bind);
@@ -453,6 +463,7 @@ as_run(int argc, char** argv)
 	as_exchange_start(); // start the cluster exchange subsystem
 	as_clustering_start(); // clustering-v5 start
 	as_nsup_start(); // may send evict-void-time(s) to other nodes
+	as_defrag_start();
 	as_admin_start(); // admin should start before service
 	as_service_start(); // will now accept client and admin transactions
 	as_ticker_start(); // only after everything else is started
@@ -498,6 +509,8 @@ as_run(int argc, char** argv)
 
 	// Make sure committed SMD files are in sync with SMD callback activity.
 	as_smd_shutdown();
+
+	as_defrag_stop();
 
 	if (! as_storage_shutdown(instance)) {
 		cf_warning(AS_AS, "failed clean shutdown - exiting");

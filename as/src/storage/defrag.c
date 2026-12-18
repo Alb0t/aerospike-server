@@ -234,25 +234,47 @@ adjust(as_namespace* ns, bool second)
 		ns->defrag_free_before = free_min;
 
 		uint32_t pct = ns->storage_defrag_lwm_pct;
-		uint32_t next = defrag_next_lwm(cfg, pct, avail, queue);
+		defrag_decision d = defrag_next_lwm(cfg, pct, avail, queue);
 
-		if (next != pct) {
-			as_defrag_set_lwm(ns, next);
+		cf_debug(AS_DRV_SSD,
+				"{%s} defrag-autotune %s LWM %u->%u step=%+ld bounds=%u-%u "
+				"avail=%u target=%u-%u queue_max=%u raise_below=%lu "
+				"sweep=%s reason=%s",
+				ns->name,
+				d.next == pct ? "hold" : d.next > pct ? "raise" : "lower",
+				pct, d.next, d.requested - pct, cfg->lwm_min, cfg->lwm_max,
+				avail, cfg->avail_min, cfg->avail_max, queue,
+				((uint64_t)cfg->queue_target * 13 + 9) / 10,
+				d.next > pct && cfg->sweep ? "yes" : "no", d.reason);
+
+		if (d.next != pct) {
+			as_defrag_set_lwm(ns, d.next);
 		}
 
 		return;
 	}
 
 	uint32_t us = ns->storage_defrag_sleep;
-	uint32_t next = defrag_next_sleep(cfg, us, avail, queue,
-			ns->defrag_free_before, free_min,
-			as_load_uint32(&ns->storage_flush_size));
+	uint32_t before = ns->defrag_free_before;
+	int64_t delta = (int64_t)free_min - before;
+	defrag_decision d = defrag_next_sleep(cfg, us, avail, queue, before,
+			free_min, as_load_uint32(&ns->storage_flush_size));
 
 	cf_debug(AS_DRV_SSD,
-			"{%s} defrag-autotune avail %u queue %u free blocks %u -> %u",
-			ns->name, avail, queue, ns->defrag_free_before, free_min);
+			"{%s} defrag-autotune %s sleep_us=%u->%u factor=%u%% "
+			"requested_us=%ld limited_by=%s queue_max=%u target=%u +/-20%% "
+			"avail=%u target_avail=%u-%u min_free_wblocks=%u->%u "
+			"delta=%+ld trend=%s reason=%s",
+			ns->name,
+			d.next == us ? "hold" : d.next < us ? "speed up" : "slow down",
+			us, d.next, d.factor_pct, d.requested,
+			d.next == d.requested ? "none"
+					: d.next > d.requested ? "floor" : "ceiling",
+			queue, cfg->queue_target, avail, cfg->avail_min, cfg->avail_max,
+			before, free_min, delta,
+			delta == 0 ? "flat" : delta > 0 ? "improving" : "falling", d.reason);
 
-	if (next != us) {
-		as_defrag_set_sleep(ns, next);
+	if (d.next != us) {
+		as_defrag_set_sleep(ns, d.next);
 	}
 }

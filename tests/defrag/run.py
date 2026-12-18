@@ -36,6 +36,7 @@ mod-lua {
 logging {
  console {
   context any info
+  context drv_ssd debug
  }
 }
 network {
@@ -215,6 +216,15 @@ def check(yaml):
                 assert change("defrag-autotune=false") == "ok"
                 assert config()[key + "sleep"] == "2000"
                 assert config()[key + "lwm-pct"] == "47"
+                output = (root / "log").read_text()
+                if yaml:
+                    assert "defrag-autotune lower LWM" not in output
+                else:
+                    assert "defrag-autotune lower LWM 50->47 step=-3" in output
+                    assert "sweep=no reason=availability above band" in output
+                    assert "sleep_us=1000->2000 factor=110%" in output
+                    assert "requested_us=1100 limited_by=floor" in output
+                    assert "trend=flat reason=queue below target band" in output
                 assert change("defrag-lwm-pct=50") == "ok"
                 assert change("defrag-sleep=3000") == "ok"
                 assert config()[key + "sleep"] == "3000"
@@ -239,6 +249,20 @@ def check(yaml):
                 assert change("defrag-sleep=3500") == "ok"
                 time.sleep(6)
                 assert config()[key + "sleep"] == "3500"
+                if not yaml:
+                    # A wide band holds LWM. The sleep ceiling cancels a slowdown.
+                    assert change("defrag-avail-min-pct=0") == "ok"
+                    assert change("defrag-sleep-max=3500") == "ok"
+                    assert change("defrag-autotune=true") == "ok"
+                    for _ in range(90):
+                        output = (root / "log").read_text()
+                        if "hold sleep_us=3500->3500" in output:
+                            break
+                        time.sleep(0.1)
+                    assert "defrag-autotune hold LWM" in output
+                    assert "reason=availability in band" in output
+                    assert "hold sleep_us=3500->3500" in output
+                    assert "requested_us=3850 limited_by=ceiling" in output
                 print(path.name, "passed")
             except Exception:
                 log.seek(0)

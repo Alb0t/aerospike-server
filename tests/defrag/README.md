@@ -73,6 +73,14 @@ Manual changes to either controlled value are rejected while enabled.
 Disabling discards pending samples and retains both current values.
 Live changes do not persist across restarts.
 
+## Decision logging
+
+Add `context drv_ssd debug` to the desired logging sink to see each LWM
+and sleep decision, including holds. Filter for `defrag-autotune`. The LWM
+step is the requested step before bounds. The sleep factor applies to the
+old delay before the floor or ceiling is applied. The logged transition
+shows the final value. INFO continues to report changes only.
+
 ## Tests
 
 From the repository root on Linux after building the server, run
